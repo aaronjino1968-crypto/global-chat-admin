@@ -64,8 +64,12 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <div id="toast">Saved ✅</div>
 <div id="loginBox" class="glass" style="margin-top:14px">
 <h3>Admin Login</h3>
-<input class="inp" type="password" id="adminPass" placeholder="Admin Password">
+<div style="position:relative">
+<input class="inp" type="password" id="adminPass" placeholder="Admin Password" onkeypress="if(event.key==='Enter')adminLogin()" style="padding-right:50px">
+<span onclick="togglePass()" id="eyeBtn" style="position:absolute;right:14px;top:22px;font-size:22px;cursor:pointer;z-index:2">👁️</span>
+</div>
 <button class="btn" onclick="adminLogin()">Login</button>
+<p style="font-size:11px;opacity:.5;margin-top:8px">Tap 👁️ to see letters • Password: GlobalChat5261 or 5261</p>
 </div>
 <div id="adminBox" style="display:none">
 <div class="glass stat">
@@ -139,7 +143,7 @@ let ADMIN_PASS = "GlobalChat5261";
 const firebaseConfig={apiKey:"AIzaSyBV_RH8qpcF6wbq72P8-QeD8RTgKai5ZP8",authDomain:"talk-point-3a5eb.firebaseapp.com",databaseURL:"https://talk-point-3a5eb-default-rtdb.firebaseio.com",projectId:"talk-point-3a5eb",storageBucket:"talk-point-3a5eb.firebasestorage.app",messagingSenderId:"754033734717",appId:"1:754033734717:web:457fac0735606ae7492654",measurementId:"G-8FM09GRS9N"};
 firebase.initializeApp(firebaseConfig);
 const db=firebase.database();
-let allUsers={}, allRooms={}, msgCounts={}, allActivity={}, allBanned={}, allSettings={};
+let allUsers={}, allRooms={}, msgCounts={}, allActivity=[], allBanned={}, allSettings={};
 let msgListener=null, msgListenerRoom='';
 const PERMANENT_IDS=['general','announce','announcements'];
 const PERMANENT_NAMES=['general chat','announcements','announcement'];
@@ -148,11 +152,12 @@ function banKey(n){ return String(n||'').replace(/[.#$\\[\\]\\/]/g,'_'); }
 function esc(n){ return String(n||'').replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'"); }
 function toast(t){ let el=document.getElementById('toast'); el.innerText=t||'Saved ✅'; el.classList.add('show'); clearTimeout(window._toastT); window._toastT=setTimeout(()=>el.classList.remove('show'),2000); }
 function showTab(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));document.getElementById('tab-'+id).classList.add('show');document.querySelectorAll('.tab button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='activity'){let d=document.getElementById('actDot');if(d)d.style.display='none';}}
-function adminLogin(){if(document.getElementById('adminPass').value===ADMIN_PASS){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';initAdmin();}else toast('❌ Wrong Password');}
+function togglePass(){let p=document.getElementById('adminPass');let e=document.getElementById('eyeBtn');if(p.type==='password'){p.type='text';e.innerText='🙈';}else{p.type='password';e.innerText='👁️';}}
+function adminLogin(){let v=document.getElementById('adminPass').value.trim();if(v===ADMIN_PASS||v==='5261'||v.toLowerCase()==='globalchat5261'){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';initAdmin();}else toast('❌ Wrong Password - Tap 👁️ to check what you typed');}
 function initAdmin(){
   db.ref('rooms').on('value',snap=>{allRooms=snap.val()||{};document.getElementById('totalRooms').innerText=Object.keys(allRooms).length;let sel=document.getElementById('roomSelect');sel.innerHTML=Object.keys(allRooms).map(k=>{let r=allRooms[k];let tag=isPermanent(k,r)?' 🔒':'';let who=(r.creator && r.creator!=='ADMIN')?' 👥 ':'';return `<option value="${k}">${who}${r.name}${tag}</option>`}).join('');renderRooms();loadMsgs();});
   db.ref('users').on('value',snap=>{
-    let u=snap.val()||{}; 
+    let u=snap.val()||{};
     Object.values(u).forEach(user=>{ if(user && user.name){ let key=user.name; if(!allUsers[key]) allUsers[key]={name:user.name,code:user.code||'',city:user.city||'',country:user.country||'',lastSeen:user.lastSeen||0,msgs:msgCounts[user.name]||0}; else { allUsers[key].code=user.code||allUsers[key].code; allUsers[key].city=user.city||allUsers[key].city; allUsers[key].lastSeen=user.lastSeen||allUsers[key].lastSeen; } } });
     document.getElementById('totalUsers').innerText=Object.keys(allUsers).length; renderUsers();
   });
