@@ -135,7 +135,7 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <div class="glass"><h3>👥 User Control</h3>
 <div class="set-row"><div><b>👤 Allow New Users</b><small>New users can join</small></div><div class="switch on" id="sw-allowNewUsers" onclick="toggleSetting('allowNewUsers',this)"></div></div>
 <div class="set-row"><div><b>🏠 Max Rooms Per User</b><small>How many rooms one user can create</small></div><div><button class="pill" data-max="1" onclick="setPillSetting('maxRooms','1',this)">1</button><button class="pill on" data-max="3" onclick="setPillSetting('maxRooms','3',this)">3</button><button class="pill" data-max="5" onclick="setPillSetting('maxRooms','5',this)">5</button></div></div>
-<div class="set-row"><div><b>📱 App Version</b><small>Current version</small></div><b>v1.0</b></div>
+<div class="set-row"><div><b>📱 App Version</b><small>Current version</small></div><b>v2.1</b></div>
 </div>
 
 <div class="glass"><h3>🧹 Danger Zone</h3><button class="btn btn-red" onclick="clearActivity()">🧹 Clear Activity Log</button><button class="btn btn-red" onclick="clearAll()">Delete ALL Messages (All Rooms)</button><button class="btn btn-grey" onclick="location.reload()">Logout</button><p style="font-size:11px;opacity:.5;margin-top:6px">Clear All will NOT delete rooms, only messages. General + Announcements are Permanent.</p></div>
@@ -143,30 +143,60 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 </div>
 
 <script>
-let ADMIN_PASS = "Aaron123";
+let ADMIN_PASS = "GlobalChat5261";
 const firebaseConfig={apiKey:"AIzaSyBV_RH8qpcF6wbq72P8-QeD8RTgKai5ZP8",authDomain:"talk-point-3a5eb.firebaseapp.com",databaseURL:"https://talk-point-3a5eb-default-rtdb.firebaseio.com",projectId:"talk-point-3a5eb",storageBucket:"talk-point-3a5eb.firebasestorage.app",messagingSenderId:"754033734717",appId:"1:754033734717:web:457fac0735606ae7492654",measurementId:"G-8FM09GRS9N"};
 firebase.initializeApp(firebaseConfig);
 const db=firebase.database();
 let allUsers={}, allRooms={}, msgCounts={}, allActivity={}, allBanned={}, allSettings={};
+let msgListener=null, msgListenerRoom='';
 const PERMANENT_IDS=['general','announce','announcements'];
 const PERMANENT_NAMES=['general chat','announcements','announcement'];
 function isPermanent(k,r){ if(!r) return false; if(PERMANENT_IDS.includes(k.toLowerCase())) return true; if(PERMANENT_NAMES.includes((r.name||'').toLowerCase().trim())) return true; if(r.permanent===true) return true; return false; }
+// FIX: Safe Firebase key - . # $ [ ] / not allowed
+function banKey(n){ return String(n||'').replace(/[.#$\\[\\]\\/]/g,'_'); }
+// FIX: Safe for onclick - ' and \\ break
+function esc(n){ return String(n||'').replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'"); }
 function toast(t){ let el=document.getElementById('toast'); el.innerText=t||'Saved ✅'; el.classList.add('show'); clearTimeout(window._toastT); window._toastT=setTimeout(()=>el.classList.remove('show'),2000); }
 function showTab(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));document.getElementById('tab-'+id).classList.add('show');document.querySelectorAll('.tab button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='activity'){let d=document.getElementById('actDot');if(d)d.style.display='none';}}
 function adminLogin(){if(document.getElementById('adminPass').value===ADMIN_PASS){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';initAdmin();}else toast('❌ Wrong Password');}
 function initAdmin(){
   db.ref('rooms').on('value',snap=>{allRooms=snap.val()||{};document.getElementById('totalRooms').innerText=Object.keys(allRooms).length;let sel=document.getElementById('roomSelect');sel.innerHTML=Object.keys(allRooms).map(k=>{let r=allRooms[k];let tag=isPermanent(k,r)?' 🔒':'';let who=(r.creator && r.creator!=='ADMIN')?' 👥 ':'';return `<option value="${k}">${who}${r.name}${tag}</option>`}).join('');renderRooms();loadMsgs();});
   db.ref('users').on('value',snap=>{
-    let u=snap.val()||{}; allUsers={};
+    let u=snap.val()||{}; 
     Object.values(u).forEach(user=>{ if(user && user.name){ let key=user.name; if(!allUsers[key]) allUsers[key]={name:user.name,code:user.code||'',city:user.city||'',country:user.country||'',lastSeen:user.lastSeen||0,msgs:msgCounts[user.name]||0}; else { allUsers[key].code=user.code||allUsers[key].code; allUsers[key].city=user.city||allUsers[key].city; allUsers[key].lastSeen=user.lastSeen||allUsers[key].lastSeen; } } });
     document.getElementById('totalUsers').innerText=Object.keys(allUsers).length; renderUsers();
   });
-  db.ref('chats').on('value',snap=>{ let chats=snap.val()||{};let total=0;msgCounts={}; Object.values(chats).forEach(roomMsgs=>{Object.values(roomMsgs).forEach(m=>{if(m.u){msgCounts[m.u]=(msgCounts[m.u]||0)+1; total++;}})}); document.getElementById('totalMsgs').innerText=total; Object.keys(allUsers).forEach(n=>{allUsers[n].msgs=msgCounts[n]||0;}); renderUsers(); });
+  db.ref('chats').on('value',snap=>{
+    let chats=snap.val()||{};let total=0;msgCounts={};let act=[];
+    Object.keys(chats).forEach(roomId=>{
+      Object.values(chats[roomId]||{}).forEach(m=>{
+        if(m.u){
+          msgCounts[m.u]=(msgCounts[m.u]||0)+1; total++;
+          // FIX: Build Users from messages - User App does not send users node
+          if(!allUsers[m.u]) allUsers[m.u]={name:m.u,code:'',city:'',country:'',lastSeen:m.time||0,msgs:0};
+          allUsers[m.u].msgs=msgCounts[m.u];
+          if(m.time) allUsers[m.u].lastSeen=Math.max(allUsers[m.u].lastSeen||0,m.time);
+          // FIX: Build Activity from messages
+          act.push({user:m.u,text:(m.t||'[Photo/Video]').slice(0,80),time:m.time||0,icon:m.kind==='image'?'📷':m.kind==='video'?'🎥':'💬',code:'',city:allRooms[roomId]?.name||''});
+        }
+      });
+    });
+    document.getElementById('totalMsgs').innerText=total;
+    document.getElementById('totalUsers').innerText=Object.keys(allUsers).length;
+    // Merge Firebase activity + message activity
+    let fbAct = allActivity.filter(a=>a.fromFirebase);
+    let merged = [...fbAct, ...act].sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,100);
+    allActivity = merged;
+    renderUsers(); renderActivity();
+  });
   db.ref('admin/banned').on('value',snap=>{ allBanned=snap.val()||{}; document.getElementById('totalBanned').innerText=Object.keys(allBanned).length; renderBannedCards(); renderUsers(); });
   db.ref('admin/settings').on('value',snap=>{ allSettings=snap.val()||{}; syncSettingsUI(); });
   db.ref('admin/activity').limitToLast(100).on('value',snap=>{
     let v=snap.val()||{};
-    allActivity=Object.keys(v).map(k=>({id:k,...v[k]})).sort((a,b)=>(b.time||0)-(a.time||0));
+    let fb = Object.keys(v).map(k=>({id:k,...v[k],fromFirebase:true}));
+    // Keep fb activity, message activity will be merged in chats listener
+    let msgAct = allActivity.filter(a=>!a.fromFirebase);
+    allActivity = [...fb, ...msgAct].sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,100);
     renderActivity();
     let dot=document.getElementById('actDot'); if(allActivity.length>0 && document.getElementById('tab-activity') && !document.getElementById('tab-activity').classList.contains('show')){ if(dot) dot.style.display='inline-block'; }
   });
@@ -190,21 +220,22 @@ function setPillSetting(k,v,el){
 }
 function setSetting(k,v){ db.ref('admin/settings/'+k).set(v); toast(k+' = '+v+' ✅'); syncSettingsUI(); }
 function timeAgo(t){if(!t) return 'Never';let d=Date.now()-t;if(d<60000) return 'Just now';if(d<3600000) return Math.floor(d/60000)+' min ago';if(d<86400000) return Math.floor(d/3600000)+' hr ago';return new Date(t).toLocaleString();}
-function getBanType(name){ let b=allBanned[name]; if(!b) return ''; return (b.type||'ban').toLowerCase(); }
-// SMART UNDO BUTTON - Changes text by ban type
+function getBanType(name){ let b=allBanned[banKey(name)]; if(!b) return ''; return (b.type||'ban').toLowerCase(); }
 function undoBtn(name){
   let bt=getBanType(name);
-  if(bt==='shadow') return `<button class="small btn-purple" onclick="unbanByName('${name}')">👻 Undo Shadow</button>`;
-  if(bt==='ban') return `<button class="small btn-red" onclick="unbanByName('${name}')">🚫 Undo Ban</button>`;
-  if(bt==='mute') return `<button class="small btn-orange" onclick="unbanByName('${name}')">🔇 Undo Mute</button>`;
-  return `<button class="small btn-green" onclick="unbanByName('${name}')">✅ Unban</button>`;
+  let e=esc(name);
+  if(bt==='shadow') return `<button class="small btn-purple" onclick="unbanByName('${e}')">👻 Undo Shadow</button>`;
+  if(bt==='ban') return `<button class="small btn-red" onclick="unbanByName('${e}')">🚫 Undo Ban</button>`;
+  if(bt==='mute') return `<button class="small btn-orange" onclick="unbanByName('${e}')">🔇 Undo Mute</button>`;
+  return `<button class="small btn-green" onclick="unbanByName('${e}')">✅ Unban</button>`;
 }
 function renderActivity(){
   let q=(document.getElementById('searchActivity')?.value||'').toLowerCase();
   let list=allActivity.filter(a=> (a.user||'').toLowerCase().includes(q) || (a.text||'').toLowerCase().includes(q) || (a.city||'').toLowerCase().includes(q));
   document.getElementById('activityList').innerHTML=list.map(a=>{
     let bt=getBanType(a.user); let banBadge= bt==='ban' ? '<span class="badge badge-ban">🚫 BANNED</span>' : bt==='shadow' ? '<span class="badge badge-shadow">👻 SHADOW</span>' : bt==='mute' ? '<span class="badge badge-mute">🔇 MUTED</span>' : '';
-    return `<div class="act-card"><div class="act-icon">${a.icon||'🔔'}</div><div style="flex:1"><b>${a.user||'User'}</b> ${banBadge} <span style="font-size:11px;opacity:.5">${a.code||''} • 📍 ${a.city||''}</span><p style="font-size:13px;margin-top:2px">${a.text||''}</p><p style="font-size:11px;opacity:.5;margin-top:3px">🕒 ${timeAgo(a.time)}</p><div style="margin-top:6px"><button class="small" style="background:#3b82f6" onclick="copyName('${a.user}')">📋 Copy</button><button class="small btn-red" onclick="quickBan('${a.user}','ban')">Ban</button><button class="small btn-purple" onclick="quickBan('${a.user}','shadow')">Shadow</button><button class="small btn-orange" onclick="quickBan('${a.user}','mute')">Mute</button>${undoBtn(a.user)}</div></div></div>`}).join('')||'<p style="opacity:.6;font-size:13px;text-align:center;padding:12px">No activity yet.<br>Open User App and do something - it will show here instantly ✅</p>';
+    let e=esc(a.user);
+    return `<div class="act-card"><div class="act-icon">${a.icon||'🔔'}</div><div style="flex:1"><b>${a.user||'User'}</b> ${banBadge} <span style="font-size:11px;opacity:.5">${a.code||''} • 📍 ${a.city||''}</span><p style="font-size:13px;margin-top:2px">${a.text||''}</p><p style="font-size:11px;opacity:.5;margin-top:3px">🕒 ${timeAgo(a.time)}</p><div style="margin-top:6px"><button class="small" style="background:#3b82f6" onclick="copyName('${e}')">📋 Copy</button><button class="small btn-red" onclick="quickBan('${e}','ban')">Ban</button><button class="small btn-purple" onclick="quickBan('${e}','shadow')">Shadow</button><button class="small btn-orange" onclick="quickBan('${e}','mute')">Mute</button>${undoBtn(a.user)}</div></div></div>`}).join('')||'<p style="opacity:.6;font-size:13px;text-align:center;padding:12px">No activity yet.<br>Open User App and do something - it will show here instantly ✅</p>';
 }
 function clearActivity(){ if(confirm('Clear all activity log?')){ db.ref('admin/activity').remove(); toast('Activity Cleared 🧹'); } }
 function renderUsers(){
@@ -216,7 +247,8 @@ function renderUsers(){
     let cardClass = bt==='ban' ? 'is-banned' : bt==='shadow' ? 'is-shadow' : bt==='mute' ? 'is-muted' : '';
     let badge = bt==='ban' ? '<span class="badge badge-ban">🚫 BANNED</span>' : bt==='shadow' ? '<span class="badge badge-shadow">👻 SHADOW BANNED</span>' : bt==='mute' ? '<span class="badge badge-mute">🔇 MUTED</span>' : '<span class="badge badge-active">✅ ACTIVE</span>';
     let banInfo = bt==='shadow' ? `<p style="font-size:12px;color:#d8b4fe;margin-top:3px">Status: SHADOW - He sees his msg, others don't • Tap Undo Shadow to free him</p>` : bt ? `<p style="font-size:12px;color:#f87171;margin-top:3px">Status: ${bt.toUpperCase()} - Tap Undo to free him</p>` : '';
-    return `<div class="user-card ${cardClass}"><div class="user-ava">${letter}</div><div style="flex:1"><b style="font-size:16px">${u.name}</b> ${badge}<p style="font-size:12px;opacity:.6">${u.code||''} • 📍 ${u.city||''}, ${u.country||''}</p><p style="font-size:12px;opacity:.6">💬 ${u.msgs||0} msgs • 🕒 ${timeAgo(u.lastSeen)}</p>${banInfo}<div style="margin-top:8px"><button class="small" style="background:#3b82f6" onclick="copyName('${u.name}')">📋 Copy</button><button class="small btn-red" onclick="quickBan('${u.name}','ban')">🚫 Ban</button><button class="small btn-purple" onclick="quickBan('${u.name}','shadow')">👻 Shadow</button><button class="small btn-orange" onclick="quickBan('${u.name}','mute')">🔇 Mute</button>${undoBtn(u.name)}</div></div></div>`;}).join('')||'<p style="opacity:.6;font-size:13px;text-align:center;padding:10px">No users yet - Ask someone to open User App once.</p>';
+    let e=esc(u.name);
+    return `<div class="user-card ${cardClass}"><div class="user-ava">${letter}</div><div style="flex:1"><b style="font-size:16px">${u.name}</b> ${badge}<p style="font-size:12px;opacity:.6">${u.code||''} • 📍 ${u.city||''}, ${u.country||''}</p><p style="font-size:12px;opacity:.6">💬 ${u.msgs||0} msgs • 🕒 ${timeAgo(u.lastSeen)}</p>${banInfo}<div style="margin-top:8px"><button class="small" style="background:#3b82f6" onclick="copyName('${e}')">📋 Copy</button><button class="small btn-red" onclick="quickBan('${e}','ban')">🚫 Ban</button><button class="small btn-purple" onclick="quickBan('${e}','shadow')">👻 Shadow</button><button class="small btn-orange" onclick="quickBan('${e}','mute')">🔇 Mute</button>${undoBtn(u.name)}</div></div></div>`;}).join('')||'<p style="opacity:.6;font-size:13px;text-align:center;padding:10px">No users yet - Ask someone to open User App once and send 1 message.</p>';
 }
 function renderBannedCards(){
   let bans=[], shadows=[], mutes=[];
@@ -224,14 +256,21 @@ function renderBannedCards(){
   document.getElementById('countBan').innerText=bans.length;
   document.getElementById('countShadow').innerText=shadows.length;
   document.getElementById('countMute').innerText=mutes.length;
-  document.getElementById('banList').innerHTML=bans.map(v=>`<div class="ban-card red"><div style="font-size:26px">🚫</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-ban" style="margin-left:6px">BANNED</span><p style="font-size:12px;opacity:.6">Can't open chat • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${v.name}')">Copy</button><button class="small btn-red" onclick="unbanByName('${v.name}')">🚫 Undo Ban</button></div>`).join('')||'<p style="opacity:.6;font-size:13px">No banned users</p>';
-  document.getElementById('shadowList').innerHTML=shadows.map(v=>`<div class="ban-card purple"><div style="font-size:26px">👻</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-shadow" style="margin-left:6px">SHADOW</span><p style="font-size:12px;opacity:.6">He sees his msg, others don't • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${v.name}')">Copy</button><button class="small btn-purple" onclick="quickBan('${v.name}','ban')">Make Ban</button><button class="small btn-purple" onclick="unbanByName('${v.name}')">👻 Undo Shadow</button></div>`).join('')||'<p style="opacity:.6;font-size:13px">No shadow banned users</p>';
-  document.getElementById('muteList').innerHTML=mutes.map(v=>`<div class="ban-card orange"><div style="font-size:26px">🔇</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-mute" style="margin-left:6px">MUTED</span><p style="font-size:12px;opacity:.6">Can't send messages • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${v.name}')">Copy</button><button class="small btn-orange" onclick="unbanByName('${v.name}')">🔇 Undo Mute</button></div>`).join('')||'<p style="opacity:.6;font-size:13px">No muted users</p>';
+  document.getElementById('banList').innerHTML=bans.map(v=>{let e=esc(v.name);return `<div class="ban-card red"><div style="font-size:26px">🚫</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-ban" style="margin-left:6px">BANNED</span><p style="font-size:12px;opacity:.6">Can't open chat • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${e}')">Copy</button><button class="small btn-red" onclick="unbanByName('${e}')">🚫 Undo Ban</button></div>`;}).join('')||'<p style="opacity:.6;font-size:13px">No banned users</p>';
+  document.getElementById('shadowList').innerHTML=shadows.map(v=>{let e=esc(v.name);return `<div class="ban-card purple"><div style="font-size:26px">👻</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-shadow" style="margin-left:6px">SHADOW</span><p style="font-size:12px;opacity:.6">He sees his msg, others don't • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${e}')">Copy</button><button class="small btn-purple" onclick="quickBan('${e}','ban')">Make Ban</button><button class="small btn-purple" onclick="unbanByName('${e}')">👻 Undo Shadow</button></div>`;}).join('')||'<p style="opacity:.6;font-size:13px">No shadow banned users</p>';
+  document.getElementById('muteList').innerHTML=mutes.map(v=>{let e=esc(v.name);return `<div class="ban-card orange"><div style="font-size:26px">🔇</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-mute" style="margin-left:6px">MUTED</span><p style="font-size:12px;opacity:.6">Can't send messages • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${e}')">Copy</button><button class="small btn-orange" onclick="unbanByName('${e}')">🔇 Undo Mute</button></div>`;}).join('')||'<p style="opacity:.6;font-size:13px">No muted users</p>';
 }
 function copyName(n){if(navigator.clipboard)navigator.clipboard.writeText(n);toast('Copied: '+n);}
-function quickBan(n,t){db.ref('admin/banned/'+n).set({name:n,type:t,time:Date.now()});toast(n+' '+t+' ✅');}
-function unbanByName(n){ if(!allBanned[n]){ toast(n+' is not banned'); return; } let t=getBanType(n); db.ref('admin/banned/'+n).remove(); if(t==='shadow') toast('👻 Shadow Removed for '+n+' ✅'); else if(t==='mute') toast('🔇 Mute Removed for '+n+' ✅'); else toast('🚫 Ban Removed for '+n+' ✅'); }
-function loadMsgs(){let room=document.getElementById('roomSelect').value;if(!room)return;let r=allRooms[room];let note=document.getElementById('clearNote');if(isPermanent(room,r)){note.innerText='🔒 '+ (r?r.name:'') +' is Permanent - You can clear messages but room will NOT delete.';}else{note.innerText='';} db.ref('chats/'+room).on('value',snap=>{let v=snap.val()||{};document.getElementById('msgList').innerHTML=Object.keys(v).map(k=>{let m=v[k];return `<div class="msg"><b>${m.u}</b>: ${m.t||'[Photo/Video]'}<br><button class="small" style="background:#3b82f6" onclick="copyName('${m.u}')">Copy Name</button><button class="small btn-red" onclick="deleteMsg('${room}','${k}')">Delete</button></div>`}).join('')||'No messages';});}
+function quickBan(n,t){db.ref('admin/banned/'+banKey(n)).set({name:n,type:t,time:Date.now()});toast(n+' '+t+' ✅');}
+function unbanByName(n){ if(!allBanned[banKey(n)]){ toast(n+' is not banned'); return; } let t=getBanType(n); db.ref('admin/banned/'+banKey(n)).remove(); if(t==='shadow') toast('👻 Shadow Removed for '+n+' ✅'); else if(t==='mute') toast('🔇 Mute Removed for '+n+' ✅'); else toast('🚫 Ban Removed for '+n+' ✅'); }
+function loadMsgs(){
+  let room=document.getElementById('roomSelect').value;if(!room)return;let r=allRooms[room];let note=document.getElementById('clearNote');if(isPermanent(room,r)){note.innerText='🔒 '+ (r?r.name:'') +' is Permanent - You can clear messages but room will NOT delete.';}else{note.innerText='';}
+  // FIX: Remove old listener before adding new one
+  if(msgListener && msgListenerRoom){ msgListener.off(); }
+  msgListenerRoom=room;
+  msgListener=db.ref('chats/'+room);
+  msgListener.on('value',snap=>{let v=snap.val()||{};document.getElementById('msgList').innerHTML=Object.keys(v).map(k=>{let m=v[k];let e=esc(m.u);return `<div class="msg"><b>${m.u}</b>: ${m.t||'[Photo/Video]'}<br><button class="small" style="background:#3b82f6" onclick="copyName('${e}')">Copy Name</button><button class="small btn-red" onclick="deleteMsg('${room}','${k}')">Delete</button></div>`}).join('')||'No messages';});
+}
 function deleteMsg(r,k){if(confirm('Delete this message?')){db.ref('chats/'+r+'/'+k).remove();toast('Message Deleted 🗑️');}}
 function clearRoom(){let r=document.getElementById('roomSelect').value;if(confirm('Clear all messages in this room? Room will stay.')){db.ref('chats/'+r).remove();toast('Room Cleared 🧹');}}
 function clearAll(){if(confirm('Delete ALL messages in ALL rooms? Rooms will stay.')){db.ref('chats').remove();toast('All Messages Deleted 🧹');}}
@@ -252,4 +291,4 @@ function setNotice(){let t=document.getElementById('appNotice').value.trim();db.
 function clearNotice(){db.ref('admin/settings/notice').set('');toast('Notice Cleared');}
 </script>
 </body>
-</html>
+                                             </html>
