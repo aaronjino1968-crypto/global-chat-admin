@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ADMIN FULL - GLOBAL CHAT</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#050816">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -56,13 +62,11 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <h1 style="font-size:22px">🛡️ GLOBAL CHAT - ADMIN</h1>
 <p style="opacity:.6;font-size:13px">Owner Only • Permanent Rooms Protected • Live Activity</p>
 <div id="toast">Saved ✅</div>
-
 <div id="loginBox" class="glass" style="margin-top:14px">
 <h3>Admin Login</h3>
 <input class="inp" type="password" id="adminPass" placeholder="Admin Password">
 <button class="btn" onclick="adminLogin()">Login</button>
 </div>
-
 <div id="adminBox" style="display:none">
 <div class="glass stat">
 <div><b id="totalRooms" style="font-size:18px">0</b><p style="font-size:11px;opacity:.6">Rooms</p></div>
@@ -70,7 +74,6 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <div><b id="totalUsers" style="font-size:18px">0</b><p style="font-size:11px;opacity:.6">Users</p></div>
 <div><b id="totalBanned" style="font-size:18px">0</b><p style="font-size:11px;opacity:.6">Banned</p></div>
 </div>
-
 <div class="tab">
 <button class="active" onclick="showTab('users',this)">👥 Users</button>
 <button onclick="showTab('activity',this)">📊 Activity <span id="actDot" style="display:none;background:#ef4444;color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;margin-left:2px">NEW</span></button>
@@ -80,19 +83,15 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <button onclick="showTab('banned',this)">🚫 Banned</button>
 <button onclick="showTab('settings',this)">⚙️ Settings</button>
 </div>
-
 <div id="tab-users" class="page show">
 <div class="glass"><h3>👥 All Users</h3><p style="font-size:12px;opacity:.6;margin-top:4px">Green = Active • Red = Banned • Purple = Shadow • Orange = Muted</p><input class="inp" id="searchUser" placeholder="🔍 Search user by name / code / city..." oninput="renderUsers()"><div id="userList" style="margin-top:10px"></div></div>
 </div>
-
 <div id="tab-activity" class="page">
 <div class="glass"><h3>📊 Live Activity</h3><p style="font-size:12px;opacity:.6;margin-top:4px">Every action from User App shows here instantly</p><input class="inp" id="searchActivity" placeholder="🔍 Search activity by user name..." oninput="renderActivity()"><div id="activityList" style="margin-top:12px"></div><button class="btn btn-red" onclick="clearActivity()">🧹 Clear All Activity</button></div>
 </div>
-
 <div id="tab-msgs" class="page">
 <div class="glass"><h3>💬 Live Messages - All Rooms</h3><select class="inp" id="roomSelect" onchange="loadMsgs()"></select><div id="msgList" style="margin-top:10px"></div><button class="btn btn-red" onclick="clearRoom()">🧹 Clear This Room Chat</button><p id="clearNote" style="font-size:12px;opacity:.6;margin-top:6px"></p></div>
 </div>
-
 <div id="tab-rooms" class="page">
 <div class="glass">
 <h3>🏠 Manage Rooms</h3>
@@ -104,11 +103,9 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 </div>
 <div class="glass"><h3>➕ Create New Room</h3><input class="inp" id="newRoomName" placeholder="Room Name"><input class="inp" id="newRoomDesc" placeholder="Description"><input class="inp" id="newRoomEmoji" placeholder="Emoji e.g. 🔥"><button class="btn" onclick="createRoomAdmin()">Create Room ✅</button></div>
 </div>
-
 <div id="tab-announce" class="page">
 <div class="glass"><h3>📢 Announcement</h3><input class="inp" id="announceText" placeholder="Type announcement..."><button class="btn" onclick="sendAnnounce()">Send to Announcement Room</button><button class="btn btn-grey" onclick="sendAnnounceAll()">Send to ALL Rooms</button></div>
 </div>
-
 <div id="tab-banned" class="page">
 <div class="glass"><h3>🚫 Banned Users - Full Cards</h3><p style="font-size:12px;opacity:.6">Ban from Users / Activity card, Undo from here</p>
 <div class="section-title">🚫 BANNED <span class="badge badge-ban" id="countBan">0</span></div><div id="banList"></div>
@@ -116,14 +113,12 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <div class="section-title">🔇 MUTED <span class="badge badge-mute" id="countMute">0</span></div><div id="muteList"></div>
 </div>
 </div>
-
 <div id="tab-settings" class="page">
 <div class="glass"><h3>⚙️ App Control</h3>
 <div class="set-row"><div><b>🛠️ Maintenance Mode</b><small>App will show Maintenance for all users</small></div><div class="switch" id="sw-maintenance" onclick="toggleSetting('maintenance',this)"></div></div>
 <p style="font-size:13px;opacity:.7;margin-top:10px">App Notice - Shows on Home top for all users</p>
 <input class="inp" id="appNotice" placeholder="e.g. New update coming soon!"><button class="btn" onclick="setNotice()">Set Notice</button><button class="btn btn-grey" onclick="clearNotice()">Clear Notice</button>
 </div>
-
 <div class="glass"><h3>💬 Chat Control</h3>
 <div class="set-row"><div><b>🏠 Allow New Rooms</b><small>Users can create rooms</small></div><div class="switch on" id="sw-allowRooms" onclick="toggleSetting('allowRooms',this)"></div></div>
 <div class="set-row"><div><b>📷 Allow Photos</b><small>Users can send photos</small></div><div class="switch on" id="sw-allowPhotos" onclick="toggleSetting('allowPhotos',this)"></div></div>
@@ -131,17 +126,14 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <div class="set-row"><div><b>🤬 Bad Words Filter</b><small>Auto hide bad words</small></div><div class="switch on" id="sw-badWords" onclick="toggleSetting('badWords',this)"></div></div>
 <div class="set-row"><div><b>⏱️ Slow Mode</b><small>Delay between messages</small></div><div><button class="pill on" data-slow="0" onclick="setPillSetting('slowMode','0',this)">0s</button><button class="pill" data-slow="5" onclick="setPillSetting('slowMode','5',this)">5s</button><button class="pill" data-slow="30" onclick="setPillSetting('slowMode','30',this)">30s</button></div></div>
 </div>
-
 <div class="glass"><h3>👥 User Control</h3>
 <div class="set-row"><div><b>👤 Allow New Users</b><small>New users can join</small></div><div class="switch on" id="sw-allowNewUsers" onclick="toggleSetting('allowNewUsers',this)"></div></div>
 <div class="set-row"><div><b>🏠 Max Rooms Per User</b><small>How many rooms one user can create</small></div><div><button class="pill" data-max="1" onclick="setPillSetting('maxRooms','1',this)">1</button><button class="pill on" data-max="3" onclick="setPillSetting('maxRooms','3',this)">3</button><button class="pill" data-max="5" onclick="setPillSetting('maxRooms','5',this)">5</button></div></div>
 <div class="set-row"><div><b>📱 App Version</b><small>Current version</small></div><b>v2.1</b></div>
 </div>
-
 <div class="glass"><h3>🧹 Danger Zone</h3><button class="btn btn-red" onclick="clearActivity()">🧹 Clear Activity Log</button><button class="btn btn-red" onclick="clearAll()">Delete ALL Messages (All Rooms)</button><button class="btn btn-grey" onclick="location.reload()">Logout</button><p style="font-size:11px;opacity:.5;margin-top:6px">Clear All will NOT delete rooms, only messages. General + Announcements are Permanent.</p></div>
 </div>
 </div>
-
 <script>
 let ADMIN_PASS = "GlobalChat5261";
 const firebaseConfig={apiKey:"AIzaSyBV_RH8qpcF6wbq72P8-QeD8RTgKai5ZP8",authDomain:"talk-point-3a5eb.firebaseapp.com",databaseURL:"https://talk-point-3a5eb-default-rtdb.firebaseio.com",projectId:"talk-point-3a5eb",storageBucket:"talk-point-3a5eb.firebasestorage.app",messagingSenderId:"754033734717",appId:"1:754033734717:web:457fac0735606ae7492654",measurementId:"G-8FM09GRS9N"};
@@ -152,9 +144,7 @@ let msgListener=null, msgListenerRoom='';
 const PERMANENT_IDS=['general','announce','announcements'];
 const PERMANENT_NAMES=['general chat','announcements','announcement'];
 function isPermanent(k,r){ if(!r) return false; if(PERMANENT_IDS.includes(k.toLowerCase())) return true; if(PERMANENT_NAMES.includes((r.name||'').toLowerCase().trim())) return true; if(r.permanent===true) return true; return false; }
-// FIX: Safe Firebase key - . # $ [ ] / not allowed
 function banKey(n){ return String(n||'').replace(/[.#$\\[\\]\\/]/g,'_'); }
-// FIX: Safe for onclick - ' and \\ break
 function esc(n){ return String(n||'').replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'"); }
 function toast(t){ let el=document.getElementById('toast'); el.innerText=t||'Saved ✅'; el.classList.add('show'); clearTimeout(window._toastT); window._toastT=setTimeout(()=>el.classList.remove('show'),2000); }
 function showTab(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));document.getElementById('tab-'+id).classList.add('show');document.querySelectorAll('.tab button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='activity'){let d=document.getElementById('actDot');if(d)d.style.display='none';}}
@@ -172,18 +162,15 @@ function initAdmin(){
       Object.values(chats[roomId]||{}).forEach(m=>{
         if(m.u){
           msgCounts[m.u]=(msgCounts[m.u]||0)+1; total++;
-          // FIX: Build Users from messages - User App does not send users node
           if(!allUsers[m.u]) allUsers[m.u]={name:m.u,code:'',city:'',country:'',lastSeen:m.time||0,msgs:0};
           allUsers[m.u].msgs=msgCounts[m.u];
           if(m.time) allUsers[m.u].lastSeen=Math.max(allUsers[m.u].lastSeen||0,m.time);
-          // FIX: Build Activity from messages
           act.push({user:m.u,text:(m.t||'[Photo/Video]').slice(0,80),time:m.time||0,icon:m.kind==='image'?'📷':m.kind==='video'?'🎥':'💬',code:'',city:allRooms[roomId]?.name||''});
         }
       });
     });
     document.getElementById('totalMsgs').innerText=total;
     document.getElementById('totalUsers').innerText=Object.keys(allUsers).length;
-    // Merge Firebase activity + message activity
     let fbAct = allActivity.filter(a=>a.fromFirebase);
     let merged = [...fbAct, ...act].sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,100);
     allActivity = merged;
@@ -194,7 +181,6 @@ function initAdmin(){
   db.ref('admin/activity').limitToLast(100).on('value',snap=>{
     let v=snap.val()||{};
     let fb = Object.keys(v).map(k=>({id:k,...v[k],fromFirebase:true}));
-    // Keep fb activity, message activity will be merged in chats listener
     let msgAct = allActivity.filter(a=>!a.fromFirebase);
     allActivity = [...fb, ...msgAct].sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,100);
     renderActivity();
@@ -265,7 +251,6 @@ function quickBan(n,t){db.ref('admin/banned/'+banKey(n)).set({name:n,type:t,time
 function unbanByName(n){ if(!allBanned[banKey(n)]){ toast(n+' is not banned'); return; } let t=getBanType(n); db.ref('admin/banned/'+banKey(n)).remove(); if(t==='shadow') toast('👻 Shadow Removed for '+n+' ✅'); else if(t==='mute') toast('🔇 Mute Removed for '+n+' ✅'); else toast('🚫 Ban Removed for '+n+' ✅'); }
 function loadMsgs(){
   let room=document.getElementById('roomSelect').value;if(!room)return;let r=allRooms[room];let note=document.getElementById('clearNote');if(isPermanent(room,r)){note.innerText='🔒 '+ (r?r.name:'') +' is Permanent - You can clear messages but room will NOT delete.';}else{note.innerText='';}
-  // FIX: Remove old listener before adding new one
   if(msgListener && msgListenerRoom){ msgListener.off(); }
   msgListenerRoom=room;
   msgListener=db.ref('chats/'+room);
@@ -291,4 +276,4 @@ function setNotice(){let t=document.getElementById('appNotice').value.trim();db.
 function clearNotice(){db.ref('admin/settings/notice').set('');toast('Notice Cleared');}
 </script>
 </body>
-                                             </html>
+  </html>
