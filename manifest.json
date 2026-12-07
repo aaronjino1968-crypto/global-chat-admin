@@ -1,0 +1,16 @@
+{
+  "name": "GLOBAL CHAT - ADMIN",
+  "short_name": "GC Admin",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#050816",
+  "theme_color": "#050816",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
