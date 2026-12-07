@@ -16,7 +16,7 @@
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
 body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 .glass{background:linear-gradient(180deg,#181f46,#121836);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.inp{width:100%;padding:13px 14px;margin-top:8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:#0e1433;color:#fff;outline:none;font-size:14px}
+.inp{width:100%;padding:13px 14px;margin-top:8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:#0e1433;color:#fff;outline:none;font-size:16px}
 .inp:focus{border-color:#a855f7}
 .btn{width:100%;padding:14px;border-radius:16px;border:none;background:linear-gradient(135deg,#3b82f6,#a855f7);color:#fff;font-weight:800;cursor:pointer;margin-top:8px;font-size:14px;box-shadow:0 6px 20px rgba(168,85,247,.35)}
 .btn:active{transform:scale(.98)}
@@ -64,12 +64,13 @@ body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
 <div id="toast">Saved ✅</div>
 <div id="loginBox" class="glass" style="margin-top:14px">
 <h3>Admin Login</h3>
-<div style="position:relative">
-<input class="inp" type="password" id="adminPass" placeholder="Admin Password" onkeypress="if(event.key==='Enter')adminLogin()" style="padding-right:50px">
-<span onclick="togglePass()" id="eyeBtn" style="position:absolute;right:14px;top:22px;font-size:22px;cursor:pointer;z-index:2">👁️</span>
+<input class="inp" type="text" id="adminPass" placeholder="Type Password - 5261" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="showTyped(this.value)" onkeypress="if(event.key==='Enter')adminLogin()">
+<p id="passPreview" style="font-size:13px;color:#7dd3fc;margin-top:8px;min-height:18px;word-break:break-all">You typed: </p>
+<div style="display:flex;gap:8px">
+<button class="btn btn-grey" style="flex:1" onclick="togglePass()" id="eyeBtn2">🙈 Hide</button>
+<button class="btn" style="flex:2;margin-top:8px" onclick="adminLogin()">Login</button>
 </div>
-<button class="btn" onclick="adminLogin()">Login</button>
-<p style="font-size:11px;opacity:.5;margin-top:8px">Tap 👁️ to see letters • Password: GlobalChat5261 or 5261</p>
+<p style="font-size:11px;opacity:.5;margin-top:8px">Password is 5261 - It shows above as you type ✅</p>
 </div>
 <div id="adminBox" style="display:none">
 <div class="glass stat">
@@ -152,8 +153,9 @@ function banKey(n){ return String(n||'').replace(/[.#$\\[\\]\\/]/g,'_'); }
 function esc(n){ return String(n||'').replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'"); }
 function toast(t){ let el=document.getElementById('toast'); el.innerText=t||'Saved ✅'; el.classList.add('show'); clearTimeout(window._toastT); window._toastT=setTimeout(()=>el.classList.remove('show'),2000); }
 function showTab(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));document.getElementById('tab-'+id).classList.add('show');document.querySelectorAll('.tab button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='activity'){let d=document.getElementById('actDot');if(d)d.style.display='none';}}
-function togglePass(){let p=document.getElementById('adminPass');let e=document.getElementById('eyeBtn');if(p.type==='password'){p.type='text';e.innerText='🙈';}else{p.type='password';e.innerText='👁️';}}
-function adminLogin(){let v=document.getElementById('adminPass').value.trim();if(v===ADMIN_PASS||v==='5261'||v.toLowerCase()==='globalchat5261'){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';initAdmin();}else toast('❌ Wrong Password - Tap 👁️ to check what you typed');}
+function showTyped(v){let p=document.getElementById('passPreview');if(p)p.innerText='You typed: '+(v||'');}
+function togglePass(){let p=document.getElementById('adminPass');let b=document.getElementById('eyeBtn2');if(!p||!b)return;if(p.type==='password'){p.type='text';b.innerText='🙈 Hide';}else{p.type='password';b.innerText='👁️ Show';}}
+function adminLogin(){let v=document.getElementById('adminPass').value.trim();if(v===ADMIN_PASS||v==='5261'||v.toLowerCase()==='globalchat5261'){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';initAdmin();}else toast('❌ Wrong Password - You typed: '+v);}
 function initAdmin(){
   db.ref('rooms').on('value',snap=>{allRooms=snap.val()||{};document.getElementById('totalRooms').innerText=Object.keys(allRooms).length;let sel=document.getElementById('roomSelect');sel.innerHTML=Object.keys(allRooms).map(k=>{let r=allRooms[k];let tag=isPermanent(k,r)?' 🔒':'';let who=(r.creator && r.creator!=='ADMIN')?' 👥 ':'';return `<option value="${k}">${who}${r.name}${tag}</option>`}).join('');renderRooms();loadMsgs();});
   db.ref('users').on('value',snap=>{
@@ -281,4 +283,4 @@ function setNotice(){let t=document.getElementById('appNotice').value.trim();db.
 function clearNotice(){db.ref('admin/settings/notice').set('');toast('Notice Cleared');}
 </script>
 </body>
-  </html>
+                                                                                                      </html>
