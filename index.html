@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADMIN FULL - GLOBAL CHAT</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:#050816;color:#fff;padding:14px;padding-bottom:50px}
+.glass{background:linear-gradient(180deg,#181f46,#121836);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.inp{width:100%;padding:13px 14px;margin-top:8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:#0e1433;color:#fff;outline:none;font-size:14px}
+.inp:focus{border-color:#a855f7}
+.btn{width:100%;padding:14px;border-radius:16px;border:none;background:linear-gradient(135deg,#3b82f6,#a855f7);color:#fff;font-weight:800;cursor:pointer;margin-top:8px;font-size:14px;box-shadow:0 6px 20px rgba(168,85,247,.35)}
+.btn:active{transform:scale(.98)}
+.btn-red{background:linear-gradient(135deg,#ef4444,#dc2626)}.btn-green{background:linear-gradient(135deg,#22c55e,#16a34a)}.btn-grey{background:#2e3555}.btn-purple{background:linear-gradient(135deg,#8b5cf6,#7c3aed)}.btn-orange{background:linear-gradient(135deg,#f59e0b,#ea580c)}
+.small{padding:8px 13px;border-radius:999px;border:none;color:#fff;cursor:pointer;font-size:12px;font-weight:700;margin:2px}
+.small:active{transform:scale(.96)}
+.stat{display:flex;gap:8px}.stat div{flex:1;text-align:center;background:rgba(255,255,255,.07);border-radius:16px;padding:13px 6px}
+.msg{padding:12px;background:rgba(255,255,255,.08);border-radius:14px;margin-bottom:8px;font-size:14px}
+.tab{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px;scrollbar-width:none}
+.tab button{padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:#101736;color:#ccc;white-space:nowrap;cursor:pointer;font-weight:700;font-size:13px}
+.tab button.active{background:linear-gradient(135deg,#3b82f6,#a855f7);color:#fff;border-color:transparent;box-shadow:0 4px 16px rgba(168,85,247,.4)}
+.page{display:none}.page.show{display:block}
+.user-card{display:flex;gap:11px;padding:14px;background:rgba(255,255,255,.07);border-radius:20px;margin-bottom:11px;align-items:flex-start;border:1px solid rgba(255,255,255,.08);border-left:4px solid #22c55e}
+.user-card.is-banned{border-left-color:#ef4444;background:rgba(239,68,68,.11)}
+.user-card.is-shadow{border-left-color:#a855f7;background:rgba(168,85,247,.11)}
+.user-card.is-muted{border-left-color:#f59e0b;background:rgba(245,158,11,.11)}
+.user-ava{width:52px;height:52px;min-width:52px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#a855f7);display:grid;place-items:center;font-size:21px;font-weight:800;box-shadow:0 4px 14px rgba(59,130,246,.45)}
+.room-card{display:flex;gap:10px;align-items:center;padding:14px;background:rgba(255,255,255,.07);border-radius:20px;margin-bottom:10px;border:1px solid rgba(255,255,255,.08);border-left:4px solid #3b82f6}
+.badge{font-size:10px;padding:4px 9px;border-radius:999px;font-weight:800;letter-spacing:.3px}
+.badge-lock{background:#f59e0b;color:#000}.badge-admin{background:#3b82f6}.badge-user{background:#a855f7}.badge-perm{background:rgba(245,158,11,.2);color:#fbbf24;border:1px solid rgba(245,158,11,.4)}
+.badge-ban{background:#ef4444}.badge-shadow{background:#a855f7}.badge-mute{background:#f59e0b;color:#000}.badge-active{background:#22c55e}
+.section-title{font-size:15px;font-weight:800;margin:14px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.act-card{display:flex;gap:10px;padding:13px;background:rgba(255,255,255,.07);border-radius:20px;margin-bottom:10px;align-items:flex-start;border-left:4px solid #3b82f6}
+.act-icon{width:44px;height:44px;min-width:44px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:20px}
+.ban-card{display:flex;gap:10px;padding:14px;border-radius:20px;margin-bottom:10px;align-items:center;border:1px solid rgba(255,255,255,.08)}
+.ban-card.red{background:rgba(239,68,68,.13);border-left:4px solid #ef4444}
+.ban-card.purple{background:rgba(168,85,247,.13);border-left:4px solid #a855f7}
+.ban-card.orange{background:rgba(245,158,11,.13);border-left:4px solid #f59e0b}
+.set-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.08);gap:10px}
+.set-row:last-child{border-bottom:none}
+.set-row b{font-size:14px}.set-row small{display:block;font-size:11px;opacity:.55;margin-top:2px}
+.switch{position:relative;width:52px;height:28px;min-width:52px;background:#3a4266;border-radius:999px;cursor:pointer;transition:.2s;border:1px solid rgba(255,255,255,.15)}
+.switch:before{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s}
+.switch.on{background:#22c55e}
+.switch.on:before{left:27px}
+.pill{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:#1a2145;color:#ccc;cursor:pointer;font-weight:700;font-size:12px;margin:2px}
+.pill.on{background:linear-gradient(135deg,#3b82f6,#a855f7);color:#fff;border-color:transparent}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#111827;border:1px solid rgba(255,255,255,.2);color:#fff;padding:12px 18px;border-radius:999px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:999;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<h1 style="font-size:22px">🛡️ GLOBAL CHAT - ADMIN</h1>
+<p style="opacity:.6;font-size:13px">Owner Only • Permanent Rooms Protected • Live Activity</p>
+<div id="toast">Saved ✅</div>
+
+<div id="loginBox" class="glass" style="margin-top:14px">
+<h3>Admin Login</h3>
+<input class="inp" type="password" id="adminPass" placeholder="Admin Password">
+<button class="btn" onclick="adminLogin()">Login</button>
+</div>
+
+<div id="adminBox" style="display:none">
+<div class="glass stat">
+<div><b id="totalRooms" style="font-size:18px">0</b><p style="font-size:11px;opacity:.6">Rooms</p></div>
+<div><b id="totalMsgs" style="font-size:18px">0</b><p style="font-size:11px;opacity:.6">Messages</p></div>
+<div><b id="totalUsers" style="font-size:18px">0</b><p style="font-size:11px;opacity:.6">Users</p></div>
+<div><b id="totalBanned" style="font-size:18px">0</b><p style="font-size:11px;opacity:.6">Banned</p></div>
+</div>
+
+<div class="tab">
+<button class="active" onclick="showTab('users',this)">👥 Users</button>
+<button onclick="showTab('activity',this)">📊 Activity <span id="actDot" style="display:none;background:#ef4444;color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;margin-left:2px">NEW</span></button>
+<button onclick="showTab('msgs',this)">💬 Messages</button>
+<button onclick="showTab('rooms',this)">🏠 Rooms</button>
+<button onclick="showTab('announce',this)">📢 Announce</button>
+<button onclick="showTab('banned',this)">🚫 Banned</button>
+<button onclick="showTab('settings',this)">⚙️ Settings</button>
+</div>
+
+<div id="tab-users" class="page show">
+<div class="glass"><h3>👥 All Users</h3><p style="font-size:12px;opacity:.6;margin-top:4px">Green = Active • Red = Banned • Purple = Shadow • Orange = Muted</p><input class="inp" id="searchUser" placeholder="🔍 Search user by name / code / city..." oninput="renderUsers()"><div id="userList" style="margin-top:10px"></div></div>
+</div>
+
+<div id="tab-activity" class="page">
+<div class="glass"><h3>📊 Live Activity</h3><p style="font-size:12px;opacity:.6;margin-top:4px">Every action from User App shows here instantly</p><input class="inp" id="searchActivity" placeholder="🔍 Search activity by user name..." oninput="renderActivity()"><div id="activityList" style="margin-top:12px"></div><button class="btn btn-red" onclick="clearActivity()">🧹 Clear All Activity</button></div>
+</div>
+
+<div id="tab-msgs" class="page">
+<div class="glass"><h3>💬 Live Messages - All Rooms</h3><select class="inp" id="roomSelect" onchange="loadMsgs()"></select><div id="msgList" style="margin-top:10px"></div><button class="btn btn-red" onclick="clearRoom()">🧹 Clear This Room Chat</button><p id="clearNote" style="font-size:12px;opacity:.6;margin-top:6px"></p></div>
+</div>
+
+<div id="tab-rooms" class="page">
+<div class="glass">
+<h3>🏠 Manage Rooms</h3>
+<p style="font-size:12px;opacity:.6">General + Announcements are 🔒 Permanent - Can't be deleted</p>
+<div class="section-title">🛡️ MY ROOMS <span class="badge badge-admin" id="adminRoomCount">0</span></div>
+<div id="adminRoomList"></div>
+<div class="section-title">👥 USER ROOMS <span class="badge badge-user" id="userRoomCount">0</span></div>
+<div id="userRoomList"></div>
+</div>
+<div class="glass"><h3>➕ Create New Room</h3><input class="inp" id="newRoomName" placeholder="Room Name"><input class="inp" id="newRoomDesc" placeholder="Description"><input class="inp" id="newRoomEmoji" placeholder="Emoji e.g. 🔥"><button class="btn" onclick="createRoomAdmin()">Create Room ✅</button></div>
+</div>
+
+<div id="tab-announce" class="page">
+<div class="glass"><h3>📢 Announcement</h3><input class="inp" id="announceText" placeholder="Type announcement..."><button class="btn" onclick="sendAnnounce()">Send to Announcement Room</button><button class="btn btn-grey" onclick="sendAnnounceAll()">Send to ALL Rooms</button></div>
+</div>
+
+<div id="tab-banned" class="page">
+<div class="glass"><h3>🚫 Banned Users - Full Cards</h3><p style="font-size:12px;opacity:.6">Ban from Users / Activity card, Undo from here</p>
+<div class="section-title">🚫 BANNED <span class="badge badge-ban" id="countBan">0</span></div><div id="banList"></div>
+<div class="section-title">👻 SHADOW BANNED <span class="badge badge-shadow" id="countShadow">0</span></div><div id="shadowList"></div>
+<div class="section-title">🔇 MUTED <span class="badge badge-mute" id="countMute">0</span></div><div id="muteList"></div>
+</div>
+</div>
+
+<div id="tab-settings" class="page">
+<div class="glass"><h3>⚙️ App Control</h3>
+<div class="set-row"><div><b>🛠️ Maintenance Mode</b><small>App will show Maintenance for all users</small></div><div class="switch" id="sw-maintenance" onclick="toggleSetting('maintenance',this)"></div></div>
+<p style="font-size:13px;opacity:.7;margin-top:10px">App Notice - Shows on Home top for all users</p>
+<input class="inp" id="appNotice" placeholder="e.g. New update coming soon!"><button class="btn" onclick="setNotice()">Set Notice</button><button class="btn btn-grey" onclick="clearNotice()">Clear Notice</button>
+</div>
+
+<div class="glass"><h3>💬 Chat Control</h3>
+<div class="set-row"><div><b>🏠 Allow New Rooms</b><small>Users can create rooms</small></div><div class="switch on" id="sw-allowRooms" onclick="toggleSetting('allowRooms',this)"></div></div>
+<div class="set-row"><div><b>📷 Allow Photos</b><small>Users can send photos</small></div><div class="switch on" id="sw-allowPhotos" onclick="toggleSetting('allowPhotos',this)"></div></div>
+<div class="set-row"><div><b>🎥 Allow Videos</b><small>Users can send videos</small></div><div class="switch on" id="sw-allowVideos" onclick="toggleSetting('allowVideos',this)"></div></div>
+<div class="set-row"><div><b>🤬 Bad Words Filter</b><small>Auto hide bad words</small></div><div class="switch on" id="sw-badWords" onclick="toggleSetting('badWords',this)"></div></div>
+<div class="set-row"><div><b>⏱️ Slow Mode</b><small>Delay between messages</small></div><div><button class="pill on" data-slow="0" onclick="setPillSetting('slowMode','0',this)">0s</button><button class="pill" data-slow="5" onclick="setPillSetting('slowMode','5',this)">5s</button><button class="pill" data-slow="30" onclick="setPillSetting('slowMode','30',this)">30s</button></div></div>
+</div>
+
+<div class="glass"><h3>👥 User Control</h3>
+<div class="set-row"><div><b>👤 Allow New Users</b><small>New users can join</small></div><div class="switch on" id="sw-allowNewUsers" onclick="toggleSetting('allowNewUsers',this)"></div></div>
+<div class="set-row"><div><b>🏠 Max Rooms Per User</b><small>How many rooms one user can create</small></div><div><button class="pill" data-max="1" onclick="setPillSetting('maxRooms','1',this)">1</button><button class="pill on" data-max="3" onclick="setPillSetting('maxRooms','3',this)">3</button><button class="pill" data-max="5" onclick="setPillSetting('maxRooms','5',this)">5</button></div></div>
+<div class="set-row"><div><b>📱 App Version</b><small>Current version</small></div><b>v1.0</b></div>
+</div>
+
+<div class="glass"><h3>🧹 Danger Zone</h3><button class="btn btn-red" onclick="clearActivity()">🧹 Clear Activity Log</button><button class="btn btn-red" onclick="clearAll()">Delete ALL Messages (All Rooms)</button><button class="btn btn-grey" onclick="location.reload()">Logout</button><p style="font-size:11px;opacity:.5;margin-top:6px">Clear All will NOT delete rooms, only messages. General + Announcements are Permanent.</p></div>
+</div>
+</div>
+
+<script>
+let ADMIN_PASS = "Aaron123";
+const firebaseConfig={apiKey:"AIzaSyBV_RH8qpcF6wbq72P8-QeD8RTgKai5ZP8",authDomain:"talk-point-3a5eb.firebaseapp.com",databaseURL:"https://talk-point-3a5eb-default-rtdb.firebaseio.com",projectId:"talk-point-3a5eb",storageBucket:"talk-point-3a5eb.firebasestorage.app",messagingSenderId:"754033734717",appId:"1:754033734717:web:457fac0735606ae7492654",measurementId:"G-8FM09GRS9N"};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.database();
+let allUsers={}, allRooms={}, msgCounts={}, allActivity={}, allBanned={}, allSettings={};
+const PERMANENT_IDS=['general','announce','announcements'];
+const PERMANENT_NAMES=['general chat','announcements','announcement'];
+function isPermanent(k,r){ if(!r) return false; if(PERMANENT_IDS.includes(k.toLowerCase())) return true; if(PERMANENT_NAMES.includes((r.name||'').toLowerCase().trim())) return true; if(r.permanent===true) return true; return false; }
+function toast(t){ let el=document.getElementById('toast'); el.innerText=t||'Saved ✅'; el.classList.add('show'); clearTimeout(window._toastT); window._toastT=setTimeout(()=>el.classList.remove('show'),2000); }
+function showTab(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));document.getElementById('tab-'+id).classList.add('show');document.querySelectorAll('.tab button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(id==='activity'){let d=document.getElementById('actDot');if(d)d.style.display='none';}}
+function adminLogin(){if(document.getElementById('adminPass').value===ADMIN_PASS){document.getElementById('loginBox').style.display='none';document.getElementById('adminBox').style.display='block';initAdmin();}else toast('❌ Wrong Password');}
+function initAdmin(){
+  db.ref('rooms').on('value',snap=>{allRooms=snap.val()||{};document.getElementById('totalRooms').innerText=Object.keys(allRooms).length;let sel=document.getElementById('roomSelect');sel.innerHTML=Object.keys(allRooms).map(k=>{let r=allRooms[k];let tag=isPermanent(k,r)?' 🔒':'';let who=(r.creator && r.creator!=='ADMIN')?' 👥 ':'';return `<option value="${k}">${who}${r.name}${tag}</option>`}).join('');renderRooms();loadMsgs();});
+  db.ref('users').on('value',snap=>{
+    let u=snap.val()||{}; allUsers={};
+    Object.values(u).forEach(user=>{ if(user && user.name){ let key=user.name; if(!allUsers[key]) allUsers[key]={name:user.name,code:user.code||'',city:user.city||'',country:user.country||'',lastSeen:user.lastSeen||0,msgs:msgCounts[user.name]||0}; else { allUsers[key].code=user.code||allUsers[key].code; allUsers[key].city=user.city||allUsers[key].city; allUsers[key].lastSeen=user.lastSeen||allUsers[key].lastSeen; } } });
+    document.getElementById('totalUsers').innerText=Object.keys(allUsers).length; renderUsers();
+  });
+  db.ref('chats').on('value',snap=>{ let chats=snap.val()||{};let total=0;msgCounts={}; Object.values(chats).forEach(roomMsgs=>{Object.values(roomMsgs).forEach(m=>{if(m.u){msgCounts[m.u]=(msgCounts[m.u]||0)+1; total++;}})}); document.getElementById('totalMsgs').innerText=total; Object.keys(allUsers).forEach(n=>{allUsers[n].msgs=msgCounts[n]||0;}); renderUsers(); });
+  db.ref('admin/banned').on('value',snap=>{ allBanned=snap.val()||{}; document.getElementById('totalBanned').innerText=Object.keys(allBanned).length; renderBannedCards(); renderUsers(); });
+  db.ref('admin/settings').on('value',snap=>{ allSettings=snap.val()||{}; syncSettingsUI(); });
+  db.ref('admin/activity').limitToLast(100).on('value',snap=>{
+    let v=snap.val()||{};
+    allActivity=Object.keys(v).map(k=>({id:k,...v[k]})).sort((a,b)=>(b.time||0)-(a.time||0));
+    renderActivity();
+    let dot=document.getElementById('actDot'); if(allActivity.length>0 && document.getElementById('tab-activity') && !document.getElementById('tab-activity').classList.contains('show')){ if(dot) dot.style.display='inline-block'; }
+  });
+}
+function syncSettingsUI(){
+  let map={maintenance:'sw-maintenance',allowRooms:'sw-allowRooms',allowPhotos:'sw-allowPhotos',allowVideos:'sw-allowVideos',badWords:'sw-badWords',allowNewUsers:'sw-allowNewUsers'};
+  Object.keys(map).forEach(k=>{ let el=document.getElementById(map[k]); if(!el) return; let v=allSettings[k]; if(k==='maintenance'){ el.classList.toggle('on', v==='on'); } else { el.classList.toggle('on', v!=='off'); } });
+  document.querySelectorAll('[data-slow]').forEach(b=>b.classList.toggle('on',(allSettings.slowMode||'0')===b.dataset.slow));
+  document.querySelectorAll('[data-max]').forEach(b=>b.classList.toggle('on',(allSettings.maxRooms||'3')===b.dataset.max));
+}
+function toggleSetting(k,el){
+  let isOn=el.classList.contains('on');
+  let newVal=isOn?'off':'on';
+  el.classList.toggle('on',!isOn);
+  db.ref('admin/settings/'+k).set(newVal);
+  toast(k+' '+(newVal==='on'?'ON ✅':'OFF ✅'));
+}
+function setPillSetting(k,v,el){
+  let parent=el.parentElement; parent.querySelectorAll('.pill').forEach(p=>p.classList.remove('on')); el.classList.add('on');
+  db.ref('admin/settings/'+k).set(v); toast(k+' = '+v+' ✅');
+}
+function setSetting(k,v){ db.ref('admin/settings/'+k).set(v); toast(k+' = '+v+' ✅'); syncSettingsUI(); }
+function timeAgo(t){if(!t) return 'Never';let d=Date.now()-t;if(d<60000) return 'Just now';if(d<3600000) return Math.floor(d/60000)+' min ago';if(d<86400000) return Math.floor(d/3600000)+' hr ago';return new Date(t).toLocaleString();}
+function getBanType(name){ let b=allBanned[name]; if(!b) return ''; return (b.type||'ban').toLowerCase(); }
+// SMART UNDO BUTTON - Changes text by ban type
+function undoBtn(name){
+  let bt=getBanType(name);
+  if(bt==='shadow') return `<button class="small btn-purple" onclick="unbanByName('${name}')">👻 Undo Shadow</button>`;
+  if(bt==='ban') return `<button class="small btn-red" onclick="unbanByName('${name}')">🚫 Undo Ban</button>`;
+  if(bt==='mute') return `<button class="small btn-orange" onclick="unbanByName('${name}')">🔇 Undo Mute</button>`;
+  return `<button class="small btn-green" onclick="unbanByName('${name}')">✅ Unban</button>`;
+}
+function renderActivity(){
+  let q=(document.getElementById('searchActivity')?.value||'').toLowerCase();
+  let list=allActivity.filter(a=> (a.user||'').toLowerCase().includes(q) || (a.text||'').toLowerCase().includes(q) || (a.city||'').toLowerCase().includes(q));
+  document.getElementById('activityList').innerHTML=list.map(a=>{
+    let bt=getBanType(a.user); let banBadge= bt==='ban' ? '<span class="badge badge-ban">🚫 BANNED</span>' : bt==='shadow' ? '<span class="badge badge-shadow">👻 SHADOW</span>' : bt==='mute' ? '<span class="badge badge-mute">🔇 MUTED</span>' : '';
+    return `<div class="act-card"><div class="act-icon">${a.icon||'🔔'}</div><div style="flex:1"><b>${a.user||'User'}</b> ${banBadge} <span style="font-size:11px;opacity:.5">${a.code||''} • 📍 ${a.city||''}</span><p style="font-size:13px;margin-top:2px">${a.text||''}</p><p style="font-size:11px;opacity:.5;margin-top:3px">🕒 ${timeAgo(a.time)}</p><div style="margin-top:6px"><button class="small" style="background:#3b82f6" onclick="copyName('${a.user}')">📋 Copy</button><button class="small btn-red" onclick="quickBan('${a.user}','ban')">Ban</button><button class="small btn-purple" onclick="quickBan('${a.user}','shadow')">Shadow</button><button class="small btn-orange" onclick="quickBan('${a.user}','mute')">Mute</button>${undoBtn(a.user)}</div></div></div>`}).join('')||'<p style="opacity:.6;font-size:13px;text-align:center;padding:12px">No activity yet.<br>Open User App and do something - it will show here instantly ✅</p>';
+}
+function clearActivity(){ if(confirm('Clear all activity log?')){ db.ref('admin/activity').remove(); toast('Activity Cleared 🧹'); } }
+function renderUsers(){
+  let q=(document.getElementById('searchUser').value||'').toLowerCase();
+  let list=Object.keys(allUsers).filter(n=>{let u=allUsers[n];return n.toLowerCase().includes(q)||(u.code||'').toLowerCase().includes(q)||(u.city||'').toLowerCase().includes(q);});
+  document.getElementById('userList').innerHTML=list.map(n=>{
+    let u=allUsers[n]; let letter=(u.name||'U').charAt(0).toUpperCase();
+    let bt=getBanType(n);
+    let cardClass = bt==='ban' ? 'is-banned' : bt==='shadow' ? 'is-shadow' : bt==='mute' ? 'is-muted' : '';
+    let badge = bt==='ban' ? '<span class="badge badge-ban">🚫 BANNED</span>' : bt==='shadow' ? '<span class="badge badge-shadow">👻 SHADOW BANNED</span>' : bt==='mute' ? '<span class="badge badge-mute">🔇 MUTED</span>' : '<span class="badge badge-active">✅ ACTIVE</span>';
+    let banInfo = bt==='shadow' ? `<p style="font-size:12px;color:#d8b4fe;margin-top:3px">Status: SHADOW - He sees his msg, others don't • Tap Undo Shadow to free him</p>` : bt ? `<p style="font-size:12px;color:#f87171;margin-top:3px">Status: ${bt.toUpperCase()} - Tap Undo to free him</p>` : '';
+    return `<div class="user-card ${cardClass}"><div class="user-ava">${letter}</div><div style="flex:1"><b style="font-size:16px">${u.name}</b> ${badge}<p style="font-size:12px;opacity:.6">${u.code||''} • 📍 ${u.city||''}, ${u.country||''}</p><p style="font-size:12px;opacity:.6">💬 ${u.msgs||0} msgs • 🕒 ${timeAgo(u.lastSeen)}</p>${banInfo}<div style="margin-top:8px"><button class="small" style="background:#3b82f6" onclick="copyName('${u.name}')">📋 Copy</button><button class="small btn-red" onclick="quickBan('${u.name}','ban')">🚫 Ban</button><button class="small btn-purple" onclick="quickBan('${u.name}','shadow')">👻 Shadow</button><button class="small btn-orange" onclick="quickBan('${u.name}','mute')">🔇 Mute</button>${undoBtn(u.name)}</div></div></div>`;}).join('')||'<p style="opacity:.6;font-size:13px;text-align:center;padding:10px">No users yet - Ask someone to open User App once.</p>';
+}
+function renderBannedCards(){
+  let bans=[], shadows=[], mutes=[];
+  Object.keys(allBanned).forEach(k=>{ let v=allBanned[k]; let t=(v.type||'ban').toLowerCase(); if(t==='shadow') shadows.push(v); else if(t==='mute') mutes.push(v); else bans.push(v); });
+  document.getElementById('countBan').innerText=bans.length;
+  document.getElementById('countShadow').innerText=shadows.length;
+  document.getElementById('countMute').innerText=mutes.length;
+  document.getElementById('banList').innerHTML=bans.map(v=>`<div class="ban-card red"><div style="font-size:26px">🚫</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-ban" style="margin-left:6px">BANNED</span><p style="font-size:12px;opacity:.6">Can't open chat • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${v.name}')">Copy</button><button class="small btn-red" onclick="unbanByName('${v.name}')">🚫 Undo Ban</button></div>`).join('')||'<p style="opacity:.6;font-size:13px">No banned users</p>';
+  document.getElementById('shadowList').innerHTML=shadows.map(v=>`<div class="ban-card purple"><div style="font-size:26px">👻</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-shadow" style="margin-left:6px">SHADOW</span><p style="font-size:12px;opacity:.6">He sees his msg, others don't • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${v.name}')">Copy</button><button class="small btn-purple" onclick="quickBan('${v.name}','ban')">Make Ban</button><button class="small btn-purple" onclick="unbanByName('${v.name}')">👻 Undo Shadow</button></div>`).join('')||'<p style="opacity:.6;font-size:13px">No shadow banned users</p>';
+  document.getElementById('muteList').innerHTML=mutes.map(v=>`<div class="ban-card orange"><div style="font-size:26px">🔇</div><div style="flex:1"><b>${v.name}</b><span class="badge badge-mute" style="margin-left:6px">MUTED</span><p style="font-size:12px;opacity:.6">Can't send messages • ${timeAgo(v.time)}</p></div><button class="small" style="background:#3b82f6" onclick="copyName('${v.name}')">Copy</button><button class="small btn-orange" onclick="unbanByName('${v.name}')">🔇 Undo Mute</button></div>`).join('')||'<p style="opacity:.6;font-size:13px">No muted users</p>';
+}
+function copyName(n){if(navigator.clipboard)navigator.clipboard.writeText(n);toast('Copied: '+n);}
+function quickBan(n,t){db.ref('admin/banned/'+n).set({name:n,type:t,time:Date.now()});toast(n+' '+t+' ✅');}
+function unbanByName(n){ if(!allBanned[n]){ toast(n+' is not banned'); return; } let t=getBanType(n); db.ref('admin/banned/'+n).remove(); if(t==='shadow') toast('👻 Shadow Removed for '+n+' ✅'); else if(t==='mute') toast('🔇 Mute Removed for '+n+' ✅'); else toast('🚫 Ban Removed for '+n+' ✅'); }
+function loadMsgs(){let room=document.getElementById('roomSelect').value;if(!room)return;let r=allRooms[room];let note=document.getElementById('clearNote');if(isPermanent(room,r)){note.innerText='🔒 '+ (r?r.name:'') +' is Permanent - You can clear messages but room will NOT delete.';}else{note.innerText='';} db.ref('chats/'+room).on('value',snap=>{let v=snap.val()||{};document.getElementById('msgList').innerHTML=Object.keys(v).map(k=>{let m=v[k];return `<div class="msg"><b>${m.u}</b>: ${m.t||'[Photo/Video]'}<br><button class="small" style="background:#3b82f6" onclick="copyName('${m.u}')">Copy Name</button><button class="small btn-red" onclick="deleteMsg('${room}','${k}')">Delete</button></div>`}).join('')||'No messages';});}
+function deleteMsg(r,k){if(confirm('Delete this message?')){db.ref('chats/'+r+'/'+k).remove();toast('Message Deleted 🗑️');}}
+function clearRoom(){let r=document.getElementById('roomSelect').value;if(confirm('Clear all messages in this room? Room will stay.')){db.ref('chats/'+r).remove();toast('Room Cleared 🧹');}}
+function clearAll(){if(confirm('Delete ALL messages in ALL rooms? Rooms will stay.')){db.ref('chats').remove();toast('All Messages Deleted 🧹');}}
+function renderRooms(){
+  let adminRooms=[], userRooms=[];
+  Object.keys(allRooms).forEach(k=>{let r=allRooms[k];let isAdminRoom = !r.creator || r.creator==='ADMIN' || r.mine===true; if(isAdminRoom) adminRooms.push([k,r]); else userRooms.push([k,r]);});
+  document.getElementById('adminRoomCount').innerText=adminRooms.length;
+  document.getElementById('userRoomCount').innerText=userRooms.length;
+  document.getElementById('adminRoomList').innerHTML=adminRooms.map(([k,r])=>{let perm=isPermanent(k,r);return `<div class="room-card"><div style="font-size:26px">${r.emoji||'💬'}</div><div style="flex:1"><b>${r.name}</b> ${perm?'<span class="badge badge-perm">🔒 PERMANENT</span>':''}<p style="font-size:12px;opacity:.6">${r.desc||''} • By ADMIN • ${timeAgo(r.created||0)}</p></div>${perm?'<span class="badge badge-lock">LOCKED</span>':'<button class="small btn-red" onclick="deleteRoom(\''+k+'\')">Delete</button>'}</div>`;}).join('')||'<p style="opacity:.6;font-size:13px">No admin rooms</p>';
+  document.getElementById('userRoomList').innerHTML=userRooms.map(([k,r])=>{return `<div class="room-card"><div style="font-size:26px">${r.emoji||'💬'}</div><div style="flex:1"><b>${r.name}</b> <span class="badge badge-user">USER</span><p style="font-size:12px;opacity:.6">${r.desc||''} • 👤 By ${r.creator||'User'} • ${timeAgo(r.created||0)}</p></div><button class="small" style="background:#3b82f6" onclick="viewRoomMsgs('${k}')">View</button><button class="small btn-red" onclick="deleteRoom('${k}')">Delete</button></div>`;}).join('')||'<p style="opacity:.6;font-size:13px">No user rooms yet - When user creates a room, it will show here separately ✅</p>';
+}
+function viewRoomMsgs(k){showTab('msgs',document.querySelectorAll('.tab button')[2]);document.getElementById('roomSelect').value=k;loadMsgs();}
+function createRoomAdmin(){let n=document.getElementById('newRoomName').value.trim();if(!n){toast('Enter room name');return;}let d=document.getElementById('newRoomDesc').value.trim();let e=document.getElementById('newRoomEmoji').value.trim()||'💬';db.ref('rooms/room_'+Date.now()).set({name:n,desc:d,emoji:e,mine:true,created:Date.now(),creator:'ADMIN'});toast('Room Created ✅');}
+function deleteRoom(k){let r=allRooms[k];if(isPermanent(k,r)){toast('⛔ '+r.name+' is PERMANENT');return;} if(confirm('Delete room '+ (r?r.name:'') +'?')){db.ref('rooms/'+k).remove();db.ref('chats/'+k).remove();toast('Room Deleted 🗑️');}}
+function sendAnnounce(){let t=document.getElementById('announceText').value.trim();if(!t){toast('Type announcement');return;}db.ref('chats/announce').push({u:'ADMIN 📢',t:t,kind:'text',time:Date.now()});toast('Sent ✅');}
+function sendAnnounceAll(){let t=document.getElementById('announceText').value.trim();if(!t){toast('Type announcement');return;}Object.keys(allRooms).forEach(r=>{db.ref('chats/'+r).push({u:'ADMIN 📢',t:t,kind:'text',time:Date.now()})});toast('Sent to ALL rooms ✅');}
+function setNotice(){let t=document.getElementById('appNotice').value.trim();db.ref('admin/settings/notice').set(t);toast('Notice Set ✅');}
+function clearNotice(){db.ref('admin/settings/notice').set('');toast('Notice Cleared');}
+</script>
+</body>
+</html>
